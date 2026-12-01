@@ -1,13 +1,16 @@
 import json
 import requests
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.files.storage import FileSystemStorage
-from django.http import HttpResponse, JsonResponse
+from django.db.models import Count
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import (HttpResponse, HttpResponseRedirect,
                               get_object_or_404, redirect, render)
 from django.templatetags.static import static
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET
 from django.views.generic import UpdateView
 
 from .forms import *
@@ -84,6 +87,39 @@ def admin_home(request):
 
     }
     return render(request, 'hod_template/home_content.html', context)
+
+
+@login_required
+@require_GET
+def manage_events(request):
+    if request.user.user_type != "1":
+        return HttpResponseForbidden()
+
+    events = CollegeEvent.objects.annotate(
+        participant_count=Count("registrations")
+    )
+    context = {
+        "events": events,
+        "page_title": "College Events",
+    }
+    return render(request, "hod_template/manage_events.html", context)
+
+
+@login_required
+def event_participants(request, event_id):
+    if request.user.user_type != "1":
+        return HttpResponseForbidden()
+
+    event = get_object_or_404(CollegeEvent, pk=event_id)
+    registrations = EventRegistration.objects.filter(event=event).select_related(
+        "student__admin"
+    )
+    context = {
+        "event": event,
+        "registrations": registrations,
+        "page_title": "Event Participants",
+    }
+    return render(request, "hod_template/event_participants.html", context)
 
 
 def add_staff(request):

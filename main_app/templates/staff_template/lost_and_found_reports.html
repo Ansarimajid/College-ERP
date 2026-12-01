@@ -1,0 +1,50 @@
+{% extends 'main_app/base.html' %}
+{% block page_title %}{{ page_title }}{% endblock page_title %}
+{% block breadcrumb %}
+    <li class="breadcrumb-item active">{{ page_title }}</li>
+{% endblock breadcrumb %}
+{% block content %}
+<div class="erpnext-card">
+    <div class="card-header">
+        <h3 class="card-title">Student Lost &amp; Found Reports</h3>
+    </div>
+    <div class="card-body">
+        {% if reports %}
+        <div class="row">
+            {% for report in reports %}
+            <div class="col-lg-6 mb-3">
+                <div class="card h-100">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <strong>{{ report.item_name }}</strong>
+                        {% if report.report_type == "lost" %}
+                        <span class="badge badge-danger">LOST</span>
+                        {% else %}
+                        <span class="badge badge-success">FOUND</span>
+                        {% endif %}
+                    </div>
+                    <div class="card-body">
+                        <img src="{% url 'staff_lost_and_found_image' report.id %}" alt="{{ report.item_name }}" class="img-fluid mb-3" style="max-height: 240px;">
+                        {% if report.description %}
+                        <p>{{ report.description|linebreaksbr }}</p>
+                        {% endif %}
+                        <p class="mb-1"><strong>Name:</strong> {{ report.reporter_name }}</p>
+                        <p class="mb-1"><strong>Phone:</strong> <a href="tel:{{ report.phone_number }}">{{ report.phone_number }}</a></p>
+                        <p class="mb-1"><strong>Branch:</strong> {{ report.branch }}</p>
+                        <small class="text-muted d-block mb-3">Posted {{ report.created_at|date:"M j, Y, g:i A" }}</small>
+                        <form method="post" action="{% url 'staff_delete_lost_and_found_report' report.id %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Delete this report and its image?')">
+                                Delete report
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="mb-0">No student Lost &amp; Found reports have been posted.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock content %}

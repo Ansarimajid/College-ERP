@@ -336,6 +336,29 @@ body {
   font-size: 13px;
 }
 
+.nav-item.open .subjects-submenu {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.subject-nav-group {
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.subject-nav-title {
+  padding: 6px 20px 2px 52px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.subject-nav-empty {
+  padding: 12px 20px 12px 52px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
 /* Main Content */
 .erpnext-main {
   margin-left: var(--sidebar-width);

@@ -1,16 +1,397 @@
 import json
+import mimetypes
+import os
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.files.storage import FileSystemStorage
-from django.http import HttpResponse, JsonResponse
+from django.db import transaction
+from django.db.models import Count
+from django.http import (FileResponse, Http404, HttpResponse,
+                         HttpResponseForbidden, JsonResponse)
 from django.shortcuts import (HttpResponseRedirect, get_object_or_404,redirect, render)
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 
 from .forms import *
 from .models import *
 from . import forms, models
+from .timetable import (
+    DAYS,
+    PERIODS,
+    build_weekly_timetable,
+    timetable_field_name,
+)
 from datetime import date
+
+
+@login_required
+def staff_subject_study_materials(request, subject_id):
+    if request.user.user_type != "2":
+        return HttpResponseForbidden()
+
+    staff = get_object_or_404(Staff, admin=request.user)
+    subject = get_object_or_404(Subject, pk=subject_id, staff=staff)
+    form = forms.StudyMaterialForm(
+        request.POST if request.method == "POST" else None,
+        request.FILES if request.method == "POST" else None,
+    )
+
+    if request.method == "POST" and form.is_valid():
+        material = form.save(commit=False)
+        material.subject = subject
+        material.uploaded_by = staff
+        material.save()
+        messages.success(request, "Study material uploaded.")
+        return redirect(
+            reverse("staff_subject_study_materials", args=[subject.pk])
+        )
+
+    materials = StudyMaterial.objects.filter(subject=subject).select_related(
+        "uploaded_by__admin"
+    )
+    context = {
+        "form": form,
+        "subject": subject,
+        "materials": materials,
+        "page_title": "{} Study Materials".format(subject.name),
+    }
+    return render(request, "staff_template/study_materials.html", context)
+
+
+@login_required
+def staff_subject_assignments(request, subject_id):
+    if request.user.user_type != "2":
+        return HttpResponseForbidden()
+
+    staff = get_object_or_404(Staff, admin=request.user)
+    subject = get_object_or_404(Subject, pk=subject_id, staff=staff)
+    form = forms.AssignmentForm(
+        request.POST if request.method == "POST" else None,
+        request.FILES if request.method == "POST" else None,
+    )
+    if request.method == "POST" and form.is_valid():
+        assignment = form.save(commit=False)
+        assignment.subject = subject
+        assignment.created_by = staff
+        assignment.save()
+        messages.success(request, "Assignment created.")
+        return redirect(
+            reverse("staff_subject_assignments", args=[subject.pk])
+        )
+
+    assignments = Assignment.objects.filter(subject=subject).annotate(
+        submission_count=Count("submissions")
+    ).prefetch_related("submissions__student__admin")
+    context = {
+        "subject": subject,
+        "form": form,
+        "assignments": assignments,
+        "page_title": "{} Assignments".format(subject.name),
+    }
+    return render(
+        request,
+        "staff_template/subject_assignments.html",
+        context,
+    )
+
+
+@login_required
+def staff_assignment_submission_file(request, submission_id):
+    if request.user.user_type != "2":
+        return HttpResponseForbidden()
+
+    staff = get_object_or_404(Staff, admin=request.user)
+    submission = get_object_or_404(
+        AssignmentSubmission,
+        pk=submission_id,
+        assignment__subject__staff=staff,
+    )
+    if not submission.file.storage.exists(submission.file.name):
+        raise Http404("Assignment submission file not found.")
+
+    response = FileResponse(
+        submission.file.open("rb"),
+        as_attachment=True,
+        filename=submission.file.name.rsplit("/", 1)[-1],
+        content_type="application/pdf",
+    )
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@login_required
+def staff_assignment_file(request, assignment_id):
+    if request.user.user_type != "2":
+        return HttpResponseForbidden()
+
+    staff = get_object_or_404(Staff, admin=request.user)
+    assignment = get_object_or_404(
+        Assignment,
+        pk=assignment_id,
+        subject__staff=staff,
+    )
+    if not assignment.file or not assignment.file.storage.exists(
+        assignment.file.name
+    ):
+        raise Http404("Assignment PDF not found.")
+
+    response = FileResponse(
+        assignment.file.open("rb"),
+        filename=os.path.basename(assignment.file.name),
+        content_type="application/pdf",
+    )
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@login_required
+def staff_timetable(request):
+    if request.user.user_type != "2":
+        return HttpResponseForbidden()
+
+    staff = get_object_or_404(Staff, admin=request.user)
+    course_ids = set(
+        Subject.objects.filter(staff=staff).values_list("course_id", flat=True)
+    )
+    if staff.course_id:
+        course_ids.add(staff.course_id)
+    courses = Course.objects.filter(pk__in=course_ids).order_by("name", "pk")
+    raw_course_id = (
+        request.POST.get("course_id")
+        if request.method == "POST"
+        else request.GET.get("course")
+    )
+    if request.method == "POST" and raw_course_id is None:
+        raise Http404
+
+    if raw_course_id:
+        try:
+            course_id = int(raw_course_id)
+        except (TypeError, ValueError):
+            raise Http404
+        course = get_object_or_404(courses, pk=course_id)
+    elif staff.course_id:
+        course = courses.filter(pk=staff.course_id).first()
+    else:
+        course = courses.first()
+
+    timetable = []
+    form = None
+    is_published = False
+    if course:
+        subjects = Subject.objects.filter(course=course).select_related(
+            "staff"
+        ).order_by("pk")
+        entries = list(
+            CourseTimetableEntry.objects.filter(course=course)
+        )
+        is_published = bool(entries)
+        subject_names = (
+            {
+                (entry.day, entry.period_index): entry.subject_name
+                for entry in entries
+            }
+            if is_published
+            else None
+        )
+        if subject_names is None:
+            initial_values = {}
+        else:
+            initial_values = {
+                timetable_field_name(day, period_index): subject_name
+                for (day, period_index), subject_name in subject_names.items()
+            }
+
+        if request.method == "POST":
+            form = StaffTimetableForm(
+                request.POST,
+                initial_values=initial_values,
+            )
+            if form.is_valid():
+                with transaction.atomic():
+                    for day in DAYS:
+                        for period_index, (_, period_type) in enumerate(PERIODS):
+                            if period_type != "class":
+                                continue
+                            CourseTimetableEntry.objects.update_or_create(
+                                course=course,
+                                day=day,
+                                period_index=period_index,
+                                defaults={
+                                    "subject_name": form.cleaned_data[
+                                        timetable_field_name(day, period_index)
+                                    ]
+                                },
+                            )
+                messages.success(
+                    request,
+                    "Timetable published for {}.".format(course.name),
+                )
+                return redirect(
+                    "{}?course={}".format(
+                        reverse("staff_timetable"),
+                        course.pk,
+                    )
+                )
+        else:
+            form = StaffTimetableForm(initial_values=initial_values)
+
+        timetable = build_weekly_timetable(
+            subjects,
+            subject_names=subject_names,
+        )
+        for day in timetable:
+            for period in day["periods"]:
+                if period["type"] == "class":
+                    period["form_field"] = form[
+                        timetable_field_name(day["day"], period["index"])
+                    ]
+
+    context = {
+        "timetable": timetable,
+        "course": course,
+        "courses": courses,
+        "form": form,
+        "can_edit": True,
+        "is_published": is_published,
+        "page_title": "Timetable",
+    }
+    return render(request, "main_app/timetable.html", context)
+
+
+@login_required
+def staff_manage_events(request):
+    if request.user.user_type != "2":
+        return HttpResponseForbidden()
+
+    form = CollegeEventForm(
+        request.POST if request.method == "POST" else None
+    )
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Event saved.")
+        return redirect(reverse("staff_manage_events"))
+
+    events = CollegeEvent.objects.annotate(
+        participant_count=Count("registrations")
+    )
+    context = {
+        "form": form,
+        "events": events,
+        "page_title": "Manage College Events",
+    }
+    return render(request, "staff_template/staff_manage_events.html", context)
+
+
+@login_required
+def staff_edit_event(request, event_id):
+    if request.user.user_type != "2":
+        return HttpResponseForbidden()
+
+    event = get_object_or_404(CollegeEvent, pk=event_id)
+    form = CollegeEventForm(
+        request.POST if request.method == "POST" else None,
+        instance=event,
+    )
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Event updated.")
+        return redirect(reverse("staff_manage_events"))
+
+    context = {
+        "form": form,
+        "event": event,
+        "page_title": "Edit Event",
+    }
+    return render(request, "staff_template/staff_edit_event.html", context)
+
+
+@login_required
+@require_POST
+def staff_delete_event(request, event_id):
+    if request.user.user_type != "2":
+        return HttpResponseForbidden()
+
+    event = get_object_or_404(CollegeEvent, pk=event_id)
+    event.delete()
+    messages.success(request, "Event deleted.")
+    return redirect(reverse("staff_manage_events"))
+
+
+@login_required
+def staff_event_participants(request, event_id):
+    if request.user.user_type != "2":
+        return HttpResponseForbidden()
+
+    event = get_object_or_404(CollegeEvent, pk=event_id)
+    registrations = EventRegistration.objects.filter(event=event).select_related(
+        "student__admin"
+    )
+    context = {
+        "event": event,
+        "registrations": registrations,
+        "page_title": "Event Participants",
+    }
+    return render(request, "hod_template/event_participants.html", context)
+
+
+@login_required
+def staff_lost_and_found_reports(request):
+    if request.user.user_type != "2":
+        return HttpResponseForbidden()
+
+    reports = LostAndFoundReport.objects.select_related("posted_by__admin")
+    context = {
+        "reports": reports,
+        "page_title": "Lost & Found Reports",
+    }
+    return render(
+        request,
+        "staff_template/lost_and_found_reports.html",
+        context,
+    )
+
+
+@login_required
+def staff_lost_and_found_image(request, report_id):
+    if request.user.user_type != "2":
+        return HttpResponseForbidden()
+
+    get_object_or_404(Staff, admin=request.user)
+    report = get_object_or_404(LostAndFoundReport, pk=report_id)
+    if not report.image.storage.exists(report.image.name):
+        raise Http404("Lost and found image not found.")
+
+    response = FileResponse(
+        report.image.open("rb"),
+        content_type=(
+            mimetypes.guess_type(report.image.name)[0]
+            or "application/octet-stream"
+        ),
+    )
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@login_required
+@require_POST
+def staff_delete_lost_and_found_report(request, report_id):
+    if request.user.user_type != "2":
+        return HttpResponseForbidden()
+
+    get_object_or_404(Staff, admin=request.user)
+    report = get_object_or_404(LostAndFoundReport, pk=report_id)
+    image_name = report.image.name
+    image_storage = report.image.storage
+    report.delete()
+    if image_name:
+        image_storage.delete(image_name)
+
+    messages.success(request, "Lost and found report deleted.")
+    return redirect(reverse("staff_lost_and_found_reports"))
+
 
 def staff_home(request):
     staff = get_object_or_404(Staff, admin=request.user)

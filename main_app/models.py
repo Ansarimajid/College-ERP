@@ -1,10 +1,12 @@
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import UserManager
+from django.core.validators import MinValueValidator
 from django.dispatch import receiver
 from django.db.models.signals import post_save
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from datetime import datetime,timedelta
+from .study_material_storage import StudyMaterialStorage
 
 
 
@@ -125,6 +127,254 @@ class Subject(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class CourseTimetableEntry(models.Model):
+    DAY_CHOICES = (
+        ("Monday", "Monday"),
+        ("Tuesday", "Tuesday"),
+        ("Wednesday", "Wednesday"),
+        ("Thursday", "Thursday"),
+        ("Friday", "Friday"),
+    )
+    PERIOD_CHOICES = (
+        (0, "9:00 AM - 11:00 AM"),
+        (1, "11:00 AM - 1:00 PM"),
+        (3, "2:00 PM - 3:00 PM"),
+        (4, "3:00 PM - 5:00 PM"),
+    )
+
+    course = models.ForeignKey(
+        Course,
+        on_delete=models.CASCADE,
+        related_name="timetable_entries",
+    )
+    day = models.CharField(max_length=9, choices=DAY_CHOICES)
+    period_index = models.PositiveSmallIntegerField(choices=PERIOD_CHOICES)
+    subject_name = models.CharField(max_length=120, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("course", "day", "period_index")
+
+
+class StudyMaterial(models.Model):
+    title = models.CharField(max_length=200)
+    subject = models.ForeignKey(Subject, on_delete=models.CASCADE)
+    uploaded_by = models.ForeignKey(Staff, on_delete=models.CASCADE)
+    file = models.FileField(
+        storage=StudyMaterialStorage(),
+        upload_to="study_materials/",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.title
+
+
+class Assignment(models.Model):
+    subject = models.ForeignKey(
+        Subject,
+        on_delete=models.CASCADE,
+        related_name="assignments",
+    )
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    due_at = models.DateTimeField(null=True, blank=True)
+    file = models.FileField(
+        storage=StudyMaterialStorage(),
+        upload_to="assignments/",
+        blank=True,
+    )
+    created_by = models.ForeignKey(
+        Staff,
+        on_delete=models.CASCADE,
+        related_name="assignments",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return self.title
+
+
+class AssignmentSubmission(models.Model):
+    assignment = models.ForeignKey(
+        Assignment,
+        on_delete=models.CASCADE,
+        related_name="submissions",
+    )
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE,
+        related_name="assignment_submissions",
+    )
+    file = models.FileField(
+        storage=StudyMaterialStorage(),
+        upload_to="assignment_submissions/",
+    )
+    submitted_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-submitted_at", "-pk"]
+        unique_together = ("assignment", "student")
+
+    def __str__(self):
+        return "{} - {}".format(self.assignment, self.student)
+
+
+class BlogPost(models.Model):
+    AUTHOR_TYPE_CHOICES = (
+        ("student", "Student"),
+        ("staff", "Staff"),
+    )
+
+    author_type = models.CharField(max_length=10, choices=AUTHOR_TYPE_CHOICES)
+    author_user = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="blog_posts",
+    )
+    author_name = models.CharField(max_length=150)
+    author_email = models.EmailField(blank=True)
+    student_prn = models.CharField(max_length=50, blank=True)
+    branch = models.CharField(max_length=120, blank=True)
+    title = models.CharField(max_length=200)
+    message = models.TextField()
+    image = models.ImageField(
+        storage=StudyMaterialStorage(),
+        upload_to="blogs/",
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return self.title
+
+
+class MarketplaceListing(models.Model):
+    seller = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE,
+        related_name="marketplace_listings",
+    )
+    seller_name = models.CharField(max_length=150)
+    branch = models.CharField(max_length=120)
+    phone_number = models.CharField(max_length=30)
+    email = models.EmailField()
+    title = models.CharField(max_length=200)
+    description = models.TextField()
+    price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(0)],
+    )
+    image = models.ImageField(
+        storage=StudyMaterialStorage(),
+        upload_to="marketplace/",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return self.title
+
+
+class LostAndFoundReport(models.Model):
+    REPORT_TYPE_CHOICES = (
+        ("lost", "Lost"),
+        ("found", "Found"),
+    )
+
+    report_type = models.CharField(max_length=5, choices=REPORT_TYPE_CHOICES)
+    item_name = models.CharField(max_length=200)
+    image = models.ImageField(
+        storage=StudyMaterialStorage(),
+        upload_to="lost_and_found/",
+    )
+    reporter_name = models.CharField(max_length=150)
+    phone_number = models.CharField(max_length=30)
+    branch = models.CharField(max_length=120)
+    description = models.TextField(blank=True)
+    posted_by = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE,
+        related_name="lost_and_found_reports",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return "{}: {}".format(self.get_report_type_display(), self.item_name)
+
+
+class CollegeEvent(models.Model):
+    ELIGIBILITY_CHOICES = (
+        ("all", "All"),
+        ("BCA", "BCA"),
+        ("MCA", "MCA"),
+        ("Mtech CS", "Mtech CS"),
+        ("Btech CS", "Btech CS"),
+    )
+
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    eligibility = models.CharField(
+        max_length=20,
+        choices=ELIGIBILITY_CHOICES,
+        blank=True,
+        default="",
+    )
+    start_at = models.DateTimeField()
+    end_at = models.DateTimeField(null=True, blank=True)
+    venue = models.CharField(max_length=255, blank=True)
+    helpline_contact = models.CharField(max_length=30, blank=True)
+    is_published = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["start_at", "pk"]
+
+    def __str__(self):
+        return self.title
+
+
+class EventRegistration(models.Model):
+    event = models.ForeignKey(
+        CollegeEvent,
+        on_delete=models.CASCADE,
+        related_name="registrations",
+    )
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE,
+        related_name="event_registrations",
+    )
+    registered_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["registered_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["event", "student"],
+                name="unique_event_student_registration",
+            ),
+        ]
+
+    def __str__(self):
+        return "{} - {}".format(self.event, self.student)
 
 
 class Attendance(models.Model):

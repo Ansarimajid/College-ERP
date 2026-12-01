@@ -36,8 +36,99 @@
         </table>
     </div>
     </div>
+
+    <div class="card card-dark mt-4">
+        <div class="card-header">
+            <h3 class="card-title">Progress Chart</h3>
+        </div>
+        <div class="card-body">
+            {% if chart_data %}
+            <p class="text-muted">Combined test and exam marks by subject (out of 100).</p>
+            <div style="position: relative; height: 360px;">
+                <canvas id="result-progress-chart" role="img" aria-label="Bar chart showing combined test and exam marks by subject"></canvas>
+            </div>
+            {% else %}
+            <p class="mb-0">No results are available to chart yet.</p>
+            {% endif %}
+        </div>
+    </div>
             </div>
         </div>
     </div>
 </section>
 {% endblock content %}
+
+{% block custom_js %}
+{% if chart_data %}
+{{ chart_data|json_script:"result-chart-data" }}
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const chartData = JSON.parse(
+            document.getElementById("result-chart-data").textContent
+        );
+        const isDarkMode = document.body.classList.contains("dark-mode");
+        const textColor = isDarkMode ? "#e0e0e0" : "#262626";
+        const gridColor = isDarkMode ? "#404040" : "#f1f3f4";
+        const progressChart = new Chart(
+            document.getElementById("result-progress-chart"),
+            {
+                type: "bar",
+                data: {
+                    labels: chartData.map(function (item) {
+                        return item.subject;
+                    }),
+                    datasets: [{
+                        label: "Total marks (out of 100)",
+                        data: chartData.map(function (item) {
+                            return item.total;
+                        }),
+                        backgroundColor: "rgba(54, 162, 235, 0.65)",
+                        borderColor: "rgb(54, 162, 235)",
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: textColor
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: {
+                                color: textColor
+                            },
+                            grid: {
+                                color: gridColor
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: {
+                                stepSize: 10,
+                                color: textColor
+                            },
+                            grid: {
+                                color: gridColor
+                            },
+                            title: {
+                                display: true,
+                                text: "Marks",
+                                color: textColor
+                            }
+                        }
+                    }
+                }
+            }
+        );
+        window.chartInstances = window.chartInstances || [];
+        window.chartInstances.push(progressChart);
+    });
+</script>
+{% endif %}
+{% endblock custom_js %}

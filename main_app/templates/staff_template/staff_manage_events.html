@@ -1,0 +1,84 @@
+{% extends 'main_app/base.html' %}
+{% block page_title %}{{ page_title }}{% endblock page_title %}
+{% block breadcrumb %}
+    <li class="breadcrumb-item active">{{ page_title }}</li>
+{% endblock breadcrumb %}
+{% block content %}
+<div class="row">
+    <div class="col-lg-5">
+        <div class="erpnext-card">
+            <div class="card-header">
+                <h3 class="card-title">Add Event</h3>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    {% for field in form %}
+                    <div class="form-group">
+                        {{ field.label_tag }}
+                        {{ field }}
+                        {% for error in field.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    {% endfor %}
+                    <button type="submit" class="btn btn-primary">Save Event</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="erpnext-card">
+            <div class="card-header">
+                <h3 class="card-title">Events</h3>
+            </div>
+            <div class="card-body">
+                {% if events %}
+                <div class="table-responsive">
+                    <table class="table table-bordered">
+                        <thead>
+                            <tr>
+                                <th>Event</th>
+                                <th>Eligibility</th>
+                                <th>From</th>
+                                <th>To</th>
+                                <th>Publication</th>
+                                <th>Participants</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for event in events %}
+                            <tr>
+                                <td>{{ event.title }}</td>
+                                <td>{{ event.get_eligibility_display|default:"Not specified" }}</td>
+                                <td>{{ event.start_at|date:"M j, Y, g:i A" }}</td>
+                                <td>{% if event.end_at %}{{ event.end_at|date:"M j, Y, g:i A" }}{% else %}Not set{% endif %}</td>
+                                <td>{% if event.is_published %}Published{% else %}Draft{% endif %}</td>
+                                <td>
+                                    <a href="{% url 'staff_event_participants' event.id %}">
+                                        {{ event.participant_count }}
+                                    </a>
+                                </td>
+                                <td>
+                                    <a href="{% url 'staff_edit_event' event.id %}" class="btn btn-info btn-sm">Edit / Publish</a>
+                                    <form method="post" action="{% url 'staff_delete_event' event.id %}" class="d-inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Delete this event and its registrations?')">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="mb-0">No events have been created.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock content %}

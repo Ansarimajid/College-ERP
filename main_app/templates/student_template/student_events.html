@@ -1,0 +1,62 @@
+{% extends 'main_app/base.html' %}
+{% block page_title %}{{ page_title }}{% endblock page_title %}
+{% block breadcrumb %}
+    <li class="breadcrumb-item active">{{ page_title }}</li>
+{% endblock breadcrumb %}
+{% block content %}
+<div class="erpnext-card">
+    <div class="card-header">
+        <h3 class="card-title">Published College Events</h3>
+    </div>
+    <div class="card-body">
+        {% if events %}
+        <div class="table-responsive">
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>Event</th>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>Eligibility</th>
+                        <th>Venue</th>
+                        <th>Helpline</th>
+                        <th>Registration Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for event in events %}
+                    <tr>
+                        <td>
+                            <strong>{{ event.title }}</strong>
+                            {% if event.description %}
+                            <br><small>{{ event.description|linebreaksbr }}</small>
+                            {% endif %}
+                        </td>
+                        <td>{{ event.start_at|date:"M j, Y, g:i A" }}</td>
+                        <td>{% if event.end_at %}{{ event.end_at|date:"M j, Y, g:i A" }}{% else %}Not set{% endif %}</td>
+                        <td>{{ event.get_eligibility_display|default:"Not specified" }}</td>
+                        <td>{{ event.venue|default:"-" }}</td>
+                        <td>{{ event.helpline_contact|default:"-" }}</td>
+                        <td>{{ event.registration_status }}</td>
+                        <td>
+                            {% if event.registration %}
+                            <span class="text-success">Registered</span>
+                            {% else %}
+                            <form method="post" action="{% url 'student_register_event' event.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary btn-sm">Register</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="mb-0">There are no published events at this time.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock content %}
