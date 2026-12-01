@@ -1,0 +1,93 @@
+{% extends 'main_app/base.html' %}
+{% block page_title %}{{ page_title }}{% endblock page_title %}
+{% block breadcrumb %}
+    <li class="breadcrumb-item active">{{ page_title }}</li>
+{% endblock breadcrumb %}
+{% block content %}
+<div class="row">
+    <div class="col-lg-5 mb-3">
+        <div class="erpnext-card">
+            <div class="card-header">
+                <h3 class="card-title">Create Assignment for {{ subject.name }}</h3>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Optional PDF attachment; maximum size 10 MB.</p>
+                <form method="post">
+                    {% csrf_token %}
+                    {% for field in form %}
+                    <div class="form-group">
+                        {{ field.label_tag }}
+                        {{ field }}
+                        {% for error in field.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    {% endfor %}
+                    <button type="submit" class="btn btn-primary">Post Assignment</button>
+                </form>
+                <hr>
+                <a href="{% url 'staff_subject_study_materials' subject.id %}">View or upload study materials</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="erpnext-card">
+            <div class="card-header">
+                <h3 class="card-title">{{ subject.name }} Assignments and Submissions</h3>
+            </div>
+            <div class="card-body">
+                {% if assignments %}
+                {% for assignment in assignments %}
+                <div class="card mb-3">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <strong>{{ assignment.title }}</strong>
+                        <span class="badge badge-primary">
+                            {{ assignment.submission_count }} submission{{ assignment.submission_count|pluralize }}
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        {% if assignment.description %}
+                        <p>{{ assignment.description|linebreaksbr }}</p>
+                        {% endif %}
+                        <p>
+                            <strong>Deadline:</strong>
+                            {% if assignment.due_at %}{{ assignment.due_at|date:"M j, Y, g:i A" }}{% else %}Not set{% endif %}
+                        </p>
+                        {% if assignment.file %}
+                        <p><a href="{% url 'staff_assignment_file' assignment.id %}">View assignment PDF</a></p>
+                        {% endif %}
+                        {% if assignment.submissions.all %}
+                        <div class="table-responsive">
+                            <table class="table table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th>Student</th>
+                                        <th>Submitted</th>
+                                        <th>File</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for submission in assignment.submissions.all %}
+                                    <tr>
+                                        <td>{{ submission.student.admin.first_name }} {{ submission.student.admin.last_name }}</td>
+                                        <td>{{ submission.submitted_at|date:"M j, Y, g:i A" }}</td>
+                                        <td><a href="{% url 'staff_assignment_submission_file' submission.id %}">Download</a></td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <p class="mb-0">No students have submitted this assignment yet.</p>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+                {% else %}
+                <p class="mb-0">No assignments have been posted for this subject yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock content %}

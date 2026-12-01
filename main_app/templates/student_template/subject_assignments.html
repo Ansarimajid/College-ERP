@@ -1,0 +1,61 @@
+{% extends 'main_app/base.html' %}
+{% block page_title %}{{ page_title }}{% endblock page_title %}
+{% block breadcrumb %}
+    <li class="breadcrumb-item active">{{ page_title }}</li>
+{% endblock breadcrumb %}
+{% block content %}
+<div class="erpnext-card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title">{{ subject.name }} Assignments</h3>
+        <a href="{% url 'student_subject_study_materials' subject.id %}" class="btn btn-outline-primary btn-sm">Study Materials</a>
+    </div>
+    <div class="card-body">
+        {% if assignment_rows %}
+        {% for row in assignment_rows %}
+        <div class="card mb-3">
+            <div class="card-header">
+                <h4 class="h5 mb-0">{{ row.assignment.title }}</h4>
+            </div>
+            <div class="card-body">
+                {% if row.assignment.description %}
+                <p>{{ row.assignment.description|linebreaksbr }}</p>
+                {% endif %}
+                <p>
+                    <strong>Deadline:</strong>
+                    {% if row.assignment.due_at %}{{ row.assignment.due_at|date:"M j, Y, g:i A" }}{% else %}Not set{% endif %}
+                </p>
+                {% if row.assignment.file %}
+                <p><a href="{% url 'student_assignment_file' row.assignment.id %}">View assignment PDF</a></p>
+                {% endif %}
+                {% if row.submission %}
+                <p class="text-success">
+                    Submitted {{ row.submission.submitted_at|date:"M j, Y, g:i A" }}.
+                    <a href="{% url 'student_assignment_submission_file' row.submission.id %}">Download your latest submission</a>
+                </p>
+                <p class="text-muted">Uploading again replaces your previous submission.</p>
+                {% else %}
+                <p class="text-muted">No submission uploaded yet.</p>
+                {% endif %}
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="hidden" name="assignment_id" value="{{ row.assignment.id }}">
+                    <div class="form-group">
+                        {{ row.form.file.label_tag }}
+                        {{ row.form.file }}
+                        {% for error in row.form.file.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        {% if row.submission %}Replace Submission{% else %}Submit Assignment{% endif %}
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <p class="mb-0">No assignments have been posted for this subject yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock content %}

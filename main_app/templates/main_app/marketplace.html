@@ -1,0 +1,73 @@
+{% extends 'main_app/base.html' %}
+{% block page_title %}{{ page_title }}{% endblock page_title %}
+{% block breadcrumb %}
+    <li class="breadcrumb-item active">{{ page_title }}</li>
+{% endblock breadcrumb %}
+{% block content %}
+{% if is_student %}
+<div class="erpnext-card mb-4">
+    <div class="card-header">
+        <h3 class="card-title">Sell a Product</h3>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">All fields are required. Product images must be 5 MB or smaller.</p>
+        <form method="post" action="{% url 'marketplace_create_listing' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            {% for field in listing_form %}
+            <div class="form-group">
+                {{ field.label_tag }}
+                {{ field }}
+                {% for error in field.errors %}
+                <div class="text-danger">{{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endfor %}
+            <button type="submit" class="btn btn-primary">Publish Product</button>
+        </form>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info">Staff can view marketplace listings. Only the student who posted a product can delete it.</div>
+{% endif %}
+
+<div class="erpnext-card">
+    <div class="card-header">
+        <h3 class="card-title">Products for Sale</h3>
+    </div>
+    <div class="card-body">
+        {% if listings %}
+        <div class="row">
+            {% for listing in listings %}
+            <div class="col-lg-6 mb-3">
+                <article class="card h-100" id="listing-{{ listing.id }}">
+                    <div class="card-header">
+                        <h4 class="h5 mb-0">{{ listing.title }}</h4>
+                    </div>
+                    <div class="card-body">
+                        <img src="{% url 'marketplace_image' listing.id %}" alt="{{ listing.title }}" class="img-fluid mb-3" style="max-height: 320px;">
+                        <p>{{ listing.description|linebreaksbr }}</p>
+                        <p class="h5">Price: INR {{ listing.price|floatformat:2 }}</p>
+                        <p class="mb-1"><strong>Seller:</strong> {{ listing.seller_name }}</p>
+                        <p class="mb-1"><strong>Branch:</strong> {{ listing.branch }}</p>
+                        <p class="mb-1"><strong>Phone:</strong> <a href="tel:{{ listing.phone_number }}">{{ listing.phone_number }}</a></p>
+                        <p class="mb-1"><strong>Email:</strong> <a href="mailto:{{ listing.email }}">{{ listing.email }}</a></p>
+                        <small class="text-muted">Posted {{ listing.created_at|date:"M j, Y, g:i A" }}</small>
+                    </div>
+                    <div class="card-footer">
+                        {% if is_student and listing.seller_id == current_student_id %}
+                        <form method="post" action="{% url 'marketplace_delete_listing' listing.id %}" onsubmit="return confirm('Delete this product listing?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger btn-sm">Delete Listing</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </article>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="mb-0">No products have been listed yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock content %}

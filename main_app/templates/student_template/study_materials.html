@@ -1,0 +1,47 @@
+{% extends 'main_app/base.html' %}
+{% block page_title %}{{ page_title }}{% endblock page_title %}
+{% block breadcrumb %}
+    <li class="breadcrumb-item active">{{ page_title }}</li>
+{% endblock breadcrumb %}
+{% block content %}
+<div class="erpnext-card">
+    <div class="card-header">
+        <h3 class="card-title">{{ subject.name }} Study Materials</h3>
+    </div>
+    <div class="card-body">
+        <p><a href="{% url 'student_subject_assignments' subject.id %}">View assignments for {{ subject.name }}</a></p>
+        {% if materials %}
+        <div class="table-responsive">
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Uploaded By</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for material in materials %}
+                    <tr>
+                        <td>{{ material.title }}</td>
+                        <td>{{ material.uploaded_by }}</td>
+                        <td>
+                            <a href="{% url 'student_study_material_file' material.id %}" target="_blank" rel="noopener">
+                                View PDF
+                            </a>
+                            |
+                            <a href="{% url 'student_study_material_file' material.id %}?download=1">
+                                Download
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="mb-0">There are no study materials for your course yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock content %}

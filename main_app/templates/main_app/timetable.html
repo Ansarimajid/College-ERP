@@ -1,0 +1,104 @@
+{% extends 'main_app/base.html' %}
+{% block page_title %}{{ page_title }}{% endblock page_title %}
+{% block breadcrumb %}
+    <li class="breadcrumb-item active">{{ page_title }}</li>
+{% endblock breadcrumb %}
+{% block content %}
+<div class="erpnext-card">
+    <div class="card-header">
+        <h3 class="card-title">
+            Monday to Friday{% if course %} - {{ course.name }}{% endif %}
+        </h3>
+    </div>
+    <div class="card-body">
+        {% if can_edit and courses %}
+        <form method="get" class="mb-3">
+            <div class="form-group">
+                <label for="course-timetable-course">Course to edit</label>
+                <select id="course-timetable-course" name="course" class="form-control">
+                    {% for available_course in courses %}
+                    <option value="{{ available_course.id }}" {% if course.id == available_course.id %}selected{% endif %}>
+                        {{ available_course.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="btn btn-secondary">Load Course</button>
+        </form>
+        {% endif %}
+
+        {% if can_edit and course %}
+        {% if is_published %}
+        <div class="alert alert-success">This timetable is published and visible to students in {{ course.name }}.</div>
+        {% else %}
+        <div class="alert alert-info">Edit the subject names below and publish the timetable for students in {{ course.name }}.</div>
+        {% endif %}
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="course_id" value="{{ course.id }}">
+        {% elif is_published %}
+        <p class="text-muted">This timetable was published by staff for {{ course.name }}.</p>
+        {% endif %}
+
+        {% if timetable %}
+        <div class="table-responsive">
+            <table class="table table-bordered text-center">
+                <thead>
+                    <tr>
+                        <th>Day</th>
+                        {% for period in timetable.0.periods %}
+                        <th>{{ period.label }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for day in timetable %}
+                    <tr>
+                        <th scope="row">{{ day.day }}</th>
+                        {% for period in day.periods %}
+                        <td>
+                            {% if period.type == "class" %}
+                                {% if can_edit %}
+                                {{ period.form_field }}
+                                {% for error in period.form_field.errors %}
+                                <div class="text-danger">{{ error }}</div>
+                                {% endfor %}
+                                {% else %}
+                                    {% if period.subject_name %}
+                                    <strong>{{ period.subject_name }}</strong>
+                                    {% if period.staff_name %}
+                                    <br>
+                                    <small>{{ period.staff_name }}</small>
+                                    {% endif %}
+                                    {% else %}
+                                    Unscheduled
+                                    {% endif %}
+                                {% endif %}
+                            {% elif period.type == "lunch" %}
+                                Lunch
+                            {% else %}
+                                Unscheduled
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if can_edit and course %}
+        <button type="submit" class="btn btn-primary">Publish Timetable</button>
+        </form>
+        {% elif not is_published %}
+        <p class="text-muted mb-0">This timetable has not been published by staff yet.</p>
+        {% endif %}
+        {% else %}
+        <p class="mb-0">No timetable is available.</p>
+        {% if can_edit and course %}
+        <button type="submit" class="btn btn-primary">Publish Timetable</button>
+        </form>
+        {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endblock content %}

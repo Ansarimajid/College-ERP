@@ -1,0 +1,68 @@
+{% extends 'main_app/base.html' %}
+{% block page_title %}{{ page_title }}{% endblock page_title %}
+{% block breadcrumb %}
+    <li class="breadcrumb-item active">{{ page_title }}</li>
+{% endblock breadcrumb %}
+{% block content %}
+<div class="erpnext-card mb-4">
+    <div class="card-header">
+        <h3 class="card-title">Write a Blog</h3>
+    </div>
+    <div class="card-body">
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            {% for field in form %}
+            <div class="form-group">
+                {{ field.label_tag }}
+                {{ field }}
+                {% for error in field.errors %}
+                <div class="text-danger">{{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endfor %}
+            <p class="text-muted">Image is optional; maximum image size is 5 MB.</p>
+            <button type="submit" class="btn btn-primary">Publish Blog</button>
+        </form>
+    </div>
+</div>
+
+<div class="erpnext-card">
+    <div class="card-header">
+        <h3 class="card-title">Recent Blogs</h3>
+    </div>
+    <div class="card-body">
+        {% if posts %}
+        {% for post in posts %}
+        <article class="card mb-4">
+            <div class="card-header">
+                <h4 class="h5 mb-0">{{ post.title }}</h4>
+            </div>
+            <div class="card-body">
+                {% if post.image %}
+                <img src="{% url 'blog_image' post.id %}" alt="{{ post.title }}" class="img-fluid mb-3" style="max-height: 360px;">
+                {% endif %}
+                <div>{{ post.message|linebreaksbr }}</div>
+            </div>
+            <div class="card-footer text-muted">
+                {% if post.author_type == "student" %}
+                <strong>Student:</strong> {{ post.author_name }}
+                <span class="mx-1">|</span>
+                <strong>PRN:</strong> {{ post.student_prn }}
+                <span class="mx-1">|</span>
+                <strong>Branch:</strong> {{ post.branch }}
+                {% else %}
+                <strong>Teacher:</strong> {{ post.author_name }}
+                <span class="mx-1">|</span>
+                <strong>Email:</strong> <a href="mailto:{{ post.author_email }}">{{ post.author_email }}</a>
+                {% endif %}
+                <span class="mx-1">|</span>
+                <strong>Uploaded:</strong> {{ post.created_at|date:"M j, Y, g:i A" }}
+            </div>
+        </article>
+        {% endfor %}
+        {% else %}
+        <p class="mb-0">No blogs have been published yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock content %}

@@ -1,0 +1,49 @@
+{% extends 'main_app/base.html' %}
+{% block page_title %}{{ page_title }}{% endblock page_title %}
+{% block breadcrumb %}
+    <li class="breadcrumb-item">
+        {% if user.user_type == '2' %}
+        <a href="{% url 'staff_manage_events' %}">Manage Events</a>
+        {% else %}
+        <a href="{% url 'manage_events' %}">College Events</a>
+        {% endif %}
+    </li>
+    <li class="breadcrumb-item active">{{ page_title }}</li>
+{% endblock breadcrumb %}
+{% block content %}
+<div class="erpnext-card">
+    <div class="card-header">
+        <h3 class="card-title">{{ event.title }} - Registered Participants</h3>
+    </div>
+    <div class="card-body">
+        {% if registrations %}
+        <div class="table-responsive">
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Student</th>
+                        <th>Email</th>
+                        <th>Registered At</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for registration in registrations %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+                        <td>{{ registration.student.admin.get_full_name }}</td>
+                        <td>{{ registration.student.admin.email }}</td>
+                        <td>{{ registration.registered_at|date:"M j, Y, g:i A" }}</td>
+                        <td>Registered</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="mb-0">No students have registered for this event.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock content %}

@@ -50,7 +50,7 @@
                 <span class="nav-text">Courses</span>
                 <i class="nav-arrow fas fa-chevron-right"></i>
             </a>
-            <div class="nav-submenu">
+            <div class="nav-submenu subjects-submenu">
                 <div class="nav-item">
                     {% url 'add_course' as add_course %}
                     <a href="{{ add_course }}" class="nav-link {% if add_course == request.path %}active{% endif %}">
@@ -72,7 +72,7 @@
                 <span class="nav-text">Subjects</span>
                 <i class="nav-arrow fas fa-chevron-right"></i>
             </a>
-            <div class="nav-submenu">
+            <div class="nav-submenu subjects-submenu">
                 <div class="nav-item">
                     {% url 'add_subject' as add_subject %}
                     <a href="{{ add_subject }}" class="nav-link {% if add_subject == request.path %}active{% endif %}">
@@ -108,6 +108,14 @@
                     </a>
                 </div>
             </div>
+        </div>
+
+        <div class="nav-item">
+            {% url 'manage_events' as manage_events %}
+            <a href="{{ manage_events }}" class="nav-link {% if manage_events == request.path or 'event_participants' in request.path %}active{% endif %}">
+                <i class="nav-icon fas fa-calendar-day"></i>
+                <span class="nav-text">College Events</span>
+            </a>
         </div>
 
         <h6 class="nav-section-title">User Management</h6>
@@ -244,6 +252,30 @@
             </a>
         </div>
 
+        <div class="nav-item">
+            {% url 'staff_timetable' as staff_timetable %}
+            <a href="{{ staff_timetable }}" class="nav-link {% if staff_timetable == request.path %}active{% endif %}">
+                <i class="nav-icon fas fa-calendar-alt"></i>
+                <span class="nav-text">Timetable</span>
+            </a>
+        </div>
+
+        <div class="nav-item">
+            {% url 'staff_manage_events' as staff_manage_events %}
+            <a href="{{ staff_manage_events }}" class="nav-link {% if 'staff/events' in request.path %}active{% endif %}">
+                <i class="nav-icon fas fa-calendar-day"></i>
+                <span class="nav-text">Manage Events</span>
+            </a>
+        </div>
+
+        <div class="nav-item">
+            {% url 'staff_lost_and_found_reports' as staff_lost_and_found_reports %}
+            <a href="{{ staff_lost_and_found_reports }}" class="nav-link {% if 'staff/lost-and-found' in request.path %}active{% endif %}">
+                <i class="nav-icon fas fa-search-location"></i>
+                <span class="nav-text">Lost &amp; Found Reports</span>
+            </a>
+        </div>
+
         <h6 class="nav-section-title">Attendance</h6>
         
         <div class="nav-item">
@@ -272,8 +304,51 @@
             </a>
         </div>
 
+        <div class="nav-item has-submenu {% if 'staff/subjects/' in request.path %}open{% endif %}">
+            <a href="#" class="nav-link">
+                <i class="nav-icon fas fa-book-open"></i>
+                <span class="nav-text">Subjects</span>
+                <i class="nav-arrow fas fa-chevron-right"></i>
+            </a>
+            <div class="nav-submenu">
+                {% for subject in user.staff.subject_set.all %}
+                <div class="subject-nav-group">
+                    <div class="subject-nav-title">{{ subject.name }}</div>
+                    {% url 'staff_subject_study_materials' subject.id as subject_materials_url %}
+                    <a href="{{ subject_materials_url }}" class="nav-link {% if request.path == subject_materials_url %}active{% endif %}">
+                        <i class="nav-icon fas fa-file-pdf"></i>
+                        <span class="nav-text">Study Materials</span>
+                    </a>
+                    {% url 'staff_subject_assignments' subject.id as subject_assignments_url %}
+                    <a href="{{ subject_assignments_url }}" class="nav-link {% if request.path == subject_assignments_url %}active{% endif %}">
+                        <i class="nav-icon fas fa-tasks"></i>
+                        <span class="nav-text">Assignments</span>
+                    </a>
+                </div>
+                {% empty %}
+                <div class="subject-nav-empty">No subjects assigned.</div>
+                {% endfor %}
+            </div>
+        </div>
+
         <h6 class="nav-section-title">Communication</h6>
         
+        <div class="nav-item">
+            {% url 'blog_feed' as blog_feed %}
+            <a href="{{ blog_feed }}" class="nav-link {% if blog_feed == request.path %}active{% endif %}">
+                <i class="nav-icon fas fa-blog"></i>
+                <span class="nav-text">Blogs</span>
+            </a>
+        </div>
+
+        <div class="nav-item">
+            {% url 'marketplace_feed' as marketplace_feed %}
+            <a href="{{ marketplace_feed }}" class="nav-link {% if marketplace_feed == request.path %}active{% endif %}">
+                <i class="nav-icon fas fa-store"></i>
+                <span class="nav-text">Student Marketplace</span>
+            </a>
+        </div>
+
         <div class="nav-item">
             {% url 'staff_view_notification' as staff_view_notification %}
             <a href="{{ staff_view_notification }}" class="nav-link {% if staff_view_notification == request.path %}active{% endif %}">
@@ -336,6 +411,30 @@
             </a>
         </div>
 
+        <div class="nav-item">
+            {% url 'student_timetable' as student_timetable %}
+            <a href="{{ student_timetable }}" class="nav-link {% if student_timetable == request.path %}active{% endif %}">
+                <i class="nav-icon fas fa-calendar-alt"></i>
+                <span class="nav-text">Timetable</span>
+            </a>
+        </div>
+
+        <div class="nav-item">
+            {% url 'student_events' as student_events %}
+            <a href="{{ student_events }}" class="nav-link {% if student_events == request.path %}active{% endif %}">
+                <i class="nav-icon fas fa-calendar-day"></i>
+                <span class="nav-text">College Events</span>
+            </a>
+        </div>
+
+        <div class="nav-item">
+            {% url 'student_lost_and_found' as student_lost_and_found %}
+            <a href="{{ student_lost_and_found }}" class="nav-link {% if student_lost_and_found == request.path %}active{% endif %}">
+                <i class="nav-icon fas fa-search-location"></i>
+                <span class="nav-text">Lost &amp; Found</span>
+            </a>
+        </div>
+
         <h6 class="nav-section-title">Library & Resources</h6>
         
         <div class="nav-item">
@@ -346,8 +445,51 @@
             </a>
         </div>
 
+        <div class="nav-item has-submenu {% if 'student/subjects/' in request.path %}open{% endif %}">
+            <a href="#" class="nav-link">
+                <i class="nav-icon fas fa-book-open"></i>
+                <span class="nav-text">Subjects</span>
+                <i class="nav-arrow fas fa-chevron-right"></i>
+            </a>
+            <div class="nav-submenu">
+                {% for subject in user.student.course.subject_set.all %}
+                <div class="subject-nav-group">
+                    <div class="subject-nav-title">{{ subject.name }}</div>
+                    {% url 'student_subject_study_materials' subject.id as subject_materials_url %}
+                    <a href="{{ subject_materials_url }}" class="nav-link {% if request.path == subject_materials_url %}active{% endif %}">
+                        <i class="nav-icon fas fa-file-pdf"></i>
+                        <span class="nav-text">Study Materials</span>
+                    </a>
+                    {% url 'student_subject_assignments' subject.id as subject_assignments_url %}
+                    <a href="{{ subject_assignments_url }}" class="nav-link {% if request.path == subject_assignments_url %}active{% endif %}">
+                        <i class="nav-icon fas fa-tasks"></i>
+                        <span class="nav-text">Assignments</span>
+                    </a>
+                </div>
+                {% empty %}
+                <div class="subject-nav-empty">No subjects available.</div>
+                {% endfor %}
+            </div>
+        </div>
+
         <h6 class="nav-section-title">Communication</h6>
         
+        <div class="nav-item">
+            {% url 'blog_feed' as blog_feed %}
+            <a href="{{ blog_feed }}" class="nav-link {% if blog_feed == request.path %}active{% endif %}">
+                <i class="nav-icon fas fa-blog"></i>
+                <span class="nav-text">Blogs</span>
+            </a>
+        </div>
+
+        <div class="nav-item">
+            {% url 'marketplace_feed' as marketplace_feed %}
+            <a href="{{ marketplace_feed }}" class="nav-link {% if marketplace_feed == request.path %}active{% endif %}">
+                <i class="nav-icon fas fa-store"></i>
+                <span class="nav-text">Student Marketplace</span>
+            </a>
+        </div>
+
         <div class="nav-item">
             {% url 'student_view_notification' as student_view_notification %}
             <a href="{{ student_view_notification }}" class="nav-link {% if student_view_notification == request.path %}active{% endif %}">
